@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint'
 import eslintPluginPrettier from 'eslint-plugin-prettier'
 
 export default [
-  { files: ['**/*.{js,mjs,cjs,ts}'] },
+  { files: ['**/src/*.{js,mjs,cjs,ts}'] },
   { languageOptions: { globals: globals.node } },
   pluginJs.configs.recommended,
   ...tseslint.configs.recommended,
@@ -30,6 +30,6 @@ export default [
         }
       ]
     },
-    ignores: ['**/node_modules/', '**/dist/']
+    ignores: ['**/node_modules/', '**/dist/', '**/generated/*', '**/prisma/']
   }
 ]

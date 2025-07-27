@@ -1,9 +1,8 @@
-import { Request, Response, Router } from 'express'
+import { Router } from 'express'
+import authRoutes from './auth.routes'
 
 const appRoutes: Router = Router()
 
-appRoutes.get('/', (req: Request, res: Response) => {
-  res.status(200).json({"hello": "Hello from api"})
-})
+appRoutes.use('/auth', authRoutes)
 
 export default appRoutes
