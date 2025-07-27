@@ -1,3 +1,4 @@
+import { email } from "zod";
 import prisma from "~/database"
 import { NewUserType, UpdateUserType } from "~/types/user.type";
 import { hashPassword } from "~/utils/crypto";
@@ -29,5 +30,38 @@ export const getUserByEmail = async (email: string) => {
     }
   })
   return user
+}
+
+export const getUserById = async (userId: number) => {
+  const user = await prisma.users.findUnique({
+        where: { id: userId },
+        select: {
+            id: true,
+            email:true,
+            name: true,
+            image: true,
+            createdAt: true,
+            updatedAt:true,
+
+        }
+  })
+  return user
+}
+export const updateUserProfileById = async (
+  userId: number,
+  data: { email?: string; name?: string; image?: string }
+) => {
+  return await prisma.users.update({
+    where: { id: userId },
+    data,
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      image: true,
+      createdAt: true,
+      updatedAt: true,
+    }
+  })
 }
 
