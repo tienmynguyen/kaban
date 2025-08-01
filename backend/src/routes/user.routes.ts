@@ -1,9 +1,10 @@
-import express from 'express'
-import { getUserProfileController, updateUserProfileController } from '~/controllers/user.controllers'
+import express from 'express';
+import { UserController } from '~/controllers/user.controllers';
+import { wrapRequestHandler } from '~/utils/handlers';
 
-const routes = express.Router()
+const router = express.Router();
 
-routes.get('/:id', getUserProfileController)         // GET /users/:id
-routes.put('/:id', updateUserProfileController)      // PUT /users/:id
+router.get('/:id', wrapRequestHandler(UserController.getProfile));
+router.put('/:id', wrapRequestHandler(UserController.updateProfile));
 
-export default routes
+export default router;
