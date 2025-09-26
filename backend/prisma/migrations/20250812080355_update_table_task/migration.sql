@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE `task` MODIFY `description` VARCHAR(512) NOT NULL,
+    MODIFY `status` ENUM('TODO', 'IN_PROGRESS', 'COMPLETED') NULL DEFAULT 'TODO';

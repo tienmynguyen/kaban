@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             Int             @id @default(autoincrement())
+  email          String          @unique
+  password       String
+  name           String          @db.VarChar(255)
+  image          String?         @db.VarChar(255)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  refreshTokens  RefreshToken[]
+  comments       Comment[]
+  notifications  Notification[]
+  userTasks      UserTask[]
+  userProjects   UserProject[]
+}
+
+model RefreshToken {
+  id         Int      @id @default(autoincrement()) 
+  token      String   @unique @db.VarChar(400)
+  userId     Int
+  expiresAt  DateTime?
+  createdAt  DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum ProjectStatus {
+  PENDING        // Chưa bắt đầu
+  IN_PROGRESS    // Đang thực hiện
+  COMPLETED      // Hoàn thành
+  ON_HOLD        // Tạm dừng
+  CANCELLED      // Hủy bỏ
+}
+
+model Project {
+  id          Int         @id @default(autoincrement())
+  description String     @db.VarChar(255)
+  name        String     @db.VarChar(255)
+  status      ProjectStatus?  @default(PENDING)
+  type        String?     @db.VarChar(255)
+  colorCode   String?     @db.VarChar(50)   
+  image       String?     @db.VarChar(255)  
+  start       DateTime
+  end         DateTime
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  tasks        Task[]
+  userProjects UserProject[]
+}
+
+enum TaskStatus {
+  TODO           // Chưa làm
+  IN_PROGRESS    // Đang làm
+  COMPLETED      // Đã hoàn thành
+}
+
+model Task {
+  id           Int         @id @default(autoincrement())
+  description  String     @db.VarChar(512)
+  name         String     @db.VarChar(255)
+  start        DateTime
+  end          DateTime
+  projectId    Int
+  status       TaskStatus?  @default(TODO)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  project      Project?    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  comments     Comment[]
+  userTasks    UserTask[]
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  content   String  @db.VarChar(255)
+  taskId    Int
+  userId    Int     
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  task      Task    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)  
+}
+
+model UserTask {
+  id      Int    @id @default(autoincrement())
+  taskId  Int
+  userId  Int   
+
+  task    Task  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)  
+}
+
+enum ProjectRole {
+  OWNER
+  MEMBER
+}
+
+model UserProject {
+  id        Int     @id @default(autoincrement())
+  projectId Int
+  userId    Int   
+  role      ProjectRole
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade) 
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id      Int     @id @default(autoincrement())
+  userId  Int?    
+  title   String
+  message String?
+  createdAt DateTime @default(now())
+
+  user    User?   @relation(fields: [userId], references: [id], onDelete: Cascade )  
+}

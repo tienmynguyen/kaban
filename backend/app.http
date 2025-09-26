@@ -1,0 +1,285 @@
+API được trả về cho client có 2 dạng: 
+Khi lỗi xảy ra:
+{
+    "success": false,
+    "error": {
+        "code": "INTERNAL_SERVER_ERROR",
+        "message": "Expected double-quoted property name in JSON at position 152 (line 5 column 32)",
+        "details": { // thông tin chi tiết về lỗi, có thể có hoặc không,nếu có thì sẽ là một object với các trường cụ thể
+            "name": [
+                "Required"
+            ]
+        }
+    }
+}
+
+Khi thành công:
+{
+    "success": true,
+    "data": {// trường data sẽ là object chứa thông tin, và sẽ có hoặc không có dữ liệu tùy vào từng API
+        "user": {
+            "id": 5,
+            "email": "trongnd.26it@vku.udn.vn",
+            "name": "Nguyễn Duy Trọng",
+            "image": null,
+            "createdAt": "2025-08-12T11:44:18.450Z",
+            "updatedAt": "2025-08-12T11:44:18.450Z"
+        }
+    },
+    "message": "Đăng ký thành công."
+}
+
+Tổng hợp API
+
+### Chức năng xác thực người dùng
+
+@accessToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXlsb2FkIjp7InVzZXJJZCI6NywidG9rZW5UeXBlIjoiQUNDRVNTX1RPS0VOIn0sImlhdCI6MTc1NTE5OTc0NiwiZXhwIjoxNzU1MjAxNTQ2fQ.6HDMaoqZteRTEnj9OVqtTQ55RairMNokmFcZTSech4U
+@refreshToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXlsb2FkIjp7InVzZXJJZCI6NywidG9rZW5UeXBlIjoiUkVGUkVTSF9UT0tFTiJ9LCJpYXQiOjE3NTUxOTk3NDYsImV4cCI6MTc1NTgwNDU0Nn0.3b16VMPJxaXPNiFjmjuaJDdIC94FbTeM4iDJlwcsTxc
+
+# Đăng ký
+POST http://localhost:8080/api/v1/auth/register
+Content-Type: application/json
+
+{
+    "email": "trongnd.23ssit@vku.udn.vn",  
+    "password": "Trong26112004",
+    "confirmPassword": "Trong26112004",
+    "name": "Nguyễn Duy Trọng"
+}
+
+###
+# Đăng nhập
+POST http://localhost:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "trongnd.22it@vku.udn.vn",
+  "password": "Trong26112004"
+}
+
+###
+# Refresh access token
+POST http://localhost:8080/api/v1/auth/access-token
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+###
+# Đăng xuất
+POST http://localhost:8080/api/v1/auth/logout
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### USERS
+# Lấy thông tin user bằng id
+GET http://localhost:8080/api/v1/users/1
+
+###
+# Cập nhật user hiện tại
+PUT http://localhost:8080/api/v1/users/1
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "email": "user1_updated@example.com",
+  "name": "User One Updated",
+  "image": "https://example.com/avatar.png"
+}
+// cần cập nhập trường nào thì gửi về trường đó, không đầy đủ vẫn được
+
+###
+# Lấy thông tin user hiện tại
+GET http://localhost:8080/api/v1/users/me
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+### PROJECTS
+# Tạo project
+POST http://localhost:8080/api/v1/projects
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+    "name": "Dự án quản lý công việc",
+    "description": "Dự án để quản lý tasks và members",
+    "type": "check",
+    "colorCode": "#333",
+    "image": "check",
+    "start": "2025-08-12T10:00:00Z"  ,
+    "end": "2025-08-13T10:00:00Z" 
+}
+
+###
+# Lấy danh sách project
+GET http://localhost:8080/api/v1/projects
+Authorization: Bearer {{accessToken}}
+
+###
+# Lấy chi tiết project
+GET http://localhost:8080/api/v1/projects/4
+Authorization: Bearer {{accessToken}}
+
+###
+# Cập nhật project
+PUT http://localhost:8080/api/v1/projects/4
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+    "name": "Dự án quản lý công việc hằng ngày",
+    "description": "Dự án để quản lý tasks và members sau khi sửa",
+    "type": "check",
+    "colorCode": "#333",
+    "image": "check",
+    "start": "2025-08-12T10:00:00Z"  ,
+    "end": "2025-08-13T10:00:00Z" 
+}
+// cần cập nhập trường nào thì gửi về trường đó, không đầy đủ vẫn được
+
+###
+# Xóa project
+DELETE http://localhost:8080/api/v1/projects/6
+Authorization: Bearer {{accessToken}}
+
+###
+# Thêm thành viên vào project
+// Chỉ có người Owner mới có quyền thêm thành viên
+POST http://localhost:8080/api/v1/projects/4/members
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "email": "trongnd.23it@vku.udn.vn",
+  "role": "MEMBER"
+}
+// trường role có thể là MEMBER hoặc OWNER
+
+###
+# Xóa thành viên ra khỏi project
+DELETE http://localhost:8080/api/v1/projects/4/members/2
+Authorization: Bearer {{accessToken}}
+
+###
+# Cập nhật role thành viên trong project
+PATCH http://localhost:8080/api/v1/projects/4/members/2/role
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "role": "OWNER"
+}
+
+###
+# Đổi trạng thái project, có thể là TODO, IN_PROGRESS, COMPLETED
+PATCH http://localhost:8080/api/v1/projects/4/status
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "status": "IN_PROGRESS"
+}
+
+
+### TASKS
+# Tạo task trong project
+POST http://localhost:8080/api/v1/projects/4/task
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+    "name": "Viết API",
+    "description": "Hoàn thành API cho tasks",
+    "start": "2025-08-12T10:00:00Z",
+    "end": "2025-08-13T10:00:00Z"
+}
+
+###
+# Lấy danh sách task của project
+GET http://localhost:8080/api/v1/projects/4/task
+Authorization: Bearer {{accessToken}}
+
+###
+# Lấy chi tiết task
+GET http://localhost:8080/api/v1/projects/4/task/3
+Authorization: Bearer {{accessToken}}
+
+###
+# Cập nhật task
+PUT http://localhost:8080/api/v1/projects/4/task/4
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+    "name": "Viết API hoàn chỉnh",
+    "description": "Hoàn thành API cho tasks",
+    "start": "2025-08-12T10:00:00Z",
+    "end": "2025-08-13T10:00:00Z"
+}
+
+###
+# Xóa task
+DELETE http://localhost:8080/api/v1/projects/4/task/3
+Authorization: Bearer {{accessToken}}
+
+###
+# Đổi trạng thái task
+PATCH http://localhost:8080/api/v1/projects/3/task/4/status
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "status": "COMPLETED"
+}
+
+###
+# Gán user vào task
+PATCH http://localhost:8080/api/v1/projects/4/task/4/assign
+Content-Type: application/json
+Authorization: Bearer {{accessToken}}
+
+{
+  "userId": 2
+}
+
+###
+# Gỡ user khỏi task
+DELETE http://localhost:8080/api/v1/projects/4/task/4/unassign/2
+Authorization: Bearer {{accessToken}}
+
+
+### COMMENTS
+# Lấy comment của task
+GET http://localhost:8080/api/v1/projects/4/task/4/comments
+Authorization: Bearer {{accessToken}}
+
+###
+# Thêm comment vào task
+POST http://localhost:8080/api/v1/projects/4/task/4/comments
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "content": "Đây là comment đầu tiên"
+}
+
+###
+# Cập nhật comment 
+PUT http://localhost:8080/api/v1/projects/4/task/4/comments/5
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "content": "Đây là comment đã được cập nhật"
+}
+
+###
+# Xóa comment
+DELETE http://localhost:8080/api/v1/projects/4/task/4/comments/5
+Authorization: Bearer {{accessToken}}
