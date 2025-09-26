@@ -1,15 +1,18 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PlusIcon, PencilIcon, TrashIcon, EllipsisVerticalIcon } from 'lucide-react';
 import taskApiRequest from '@/apiRequest/task.api';
 import { TaskStatus } from '@/types/task.type';
+import { NewTaskType, UpdateTaskType } from '@/types/request/task.type';
 
 interface Task {
   id: number;
-  title: string;
-  assignedTo?: string; 
-  dueDate: string;
+  name: string;
+  description: string;
+  start: Date;
+  end: Date;
+  assignedTo?: string;
   status: TaskStatus;
 }
 
@@ -32,63 +35,92 @@ const statusOptions = [
 ];
 
 const Tasks: React.FC<TasksProps> = ({ projectId, tasks, onTasksChange }) => {
-  const [newTask, setNewTask] = useState<Omit<Task, 'id'>>({
-    title: '',
-    assignedTo: '',
-    dueDate: '',
-    status: 'todo',
+  const [newTask, setNewTask] = useState<Omit<NewTaskType, 'projectId'>>({
+    name: '',
+    description: '',
+    start: new Date(),
+    end: new Date(),
   });
+  const [assignedTo, setAssignedTo] = useState<string>(''); 
+  const [status, setStatus] = useState<TaskStatus>('todo');
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [editedTask, setEditedTask] = useState<Partial<Task>>({});
+  const [editedTask, setEditedTask] = useState<UpdateTaskType>({});
   const [loading, setLoading] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<number | null>(null);
 
-  // 🔹 Load lại danh sách từ server
-  // 🔹 Load lại danh sách từ server
-const refreshTasks = async () => {
-  const list = await taskApiRequest.getTasks(projectId);
-  if (list.success) {
-    const mapped = list.data.tasks.map((t: any) => ({
-      id: t.id,
-      title: t.name,
-      assignedTo: t.assignedTo || '',
-      dueDate: new Date(t.end).toLocaleDateString(),
-      status: t.status.toLowerCase() as TaskStatus,
-    }));
-    onTasksChange(mapped);
-  }
-};
+  const formatDate = (d: Date) => (d instanceof Date && !isNaN(d.getTime()) ? d.toLocaleDateString() : 'N/A');
 
+  // 🔹 Load lại danh sách từ server
+  const refreshTasks = async () => {
+    try {
+      const list = await taskApiRequest.getTasks(projectId);
+      if (list.success) {
+        const mapped: Task[] = list.data.tasks.map((t: any) => ({
+          id: t.id,
+          name: t.name || 'Untitled Task',
+          description: t.description || '',
+          start: new Date(t.start),
+          end: new Date(t.end),
+          assignedTo: t.userTasks?.[0]?.user?.name || '',
+          status: t.status.toLowerCase() as TaskStatus,
+        }));
+        onTasksChange(mapped);
+      }
+    } catch (err) {
+      console.error('Error fetching tasks:', err);
+    }
+  };
+
+  useEffect(() => {
+    refreshTasks();
+  }, [projectId]);
 
   // 🔹 Add Task
   const handleAddTask = async () => {
-    if (!newTask.title || !newTask.dueDate) return;
+    if (!newTask.name) return;
     setLoading(true);
     try {
-      const res = await taskApiRequest.createTask(projectId, {
-        title: newTask.title,
-        dueDate: newTask.dueDate,
-        status: newTask.status,
-        projectId,
-      });
+      const payload = {
+  name: newTask.name,
+  description: newTask.description,
+  start: newTask.start.toISOString(),
+  end: newTask.end.toISOString(),
+};
+
+      console.log('Payload to createTask:', payload);
+
+      const res = await taskApiRequest.createTask(projectId, payload);
+
+      console.log('createTask response:', res);
 
       if (res.success) {
-        const createdTask = res.data.task; // ✅ đúng với API
+         await refreshTasks();
+        const createdTask = res.data.task;
 
-        if (newTask.assignedTo) {
+        // Gán user nếu hợp lệ
+        if (assignedTo && !isNaN(Number(assignedTo))) {
           await taskApiRequest.assignTask(projectId, createdTask.id, {
-            userId: Number(newTask.assignedTo),
+            userId: Number(assignedTo),
           });
         }
 
+        // Gán status
+        if (status) {
+          await taskApiRequest.changeTaskStatus(projectId, createdTask.id, { status });
+        }
+
         await refreshTasks();
+      } else {
+        console.error('Failed to create task:', res.message);
       }
     } catch (err) {
       console.error('Error creating task:', err);
     } finally {
       setLoading(false);
-      setNewTask({ title: '', assignedTo: '', dueDate: '', status: 'todo' });
+      setNewTask({ name: '', description: '', start: new Date(), end: new Date() });
+      setAssignedTo('');
+      setStatus('todo');
       setIsAdding(false);
     }
   };
@@ -98,26 +130,23 @@ const refreshTasks = async () => {
     const taskToEdit = tasks.find((task) => task.id === id);
     if (taskToEdit) {
       setEditingId(id);
-      setEditedTask({ ...taskToEdit });
+      setEditedTask({
+        name: taskToEdit.name,
+        description: taskToEdit.description,
+        start: taskToEdit.start,
+        end: taskToEdit.end,
+      });
       setOpenMenuId(null);
     }
   };
 
   const handleSaveEdit = async (id: number) => {
     try {
-      // Bỏ field undefined để tránh Prisma lỗi
-      const payload = Object.fromEntries(
+      const payload: UpdateTaskType = Object.fromEntries(
         Object.entries(editedTask).filter(([_, v]) => v !== undefined)
       );
 
       await taskApiRequest.updateTask(projectId, id, payload);
-
-      if (editedTask.assignedTo) {
-        await taskApiRequest.assignTask(projectId, id, {
-          userId: Number(editedTask.assignedTo),
-        });
-      }
-
       await refreshTasks();
       setEditingId(null);
     } catch (err) {
@@ -125,7 +154,6 @@ const refreshTasks = async () => {
     }
   };
 
-  // 🔹 Delete Task
   const handleDeleteTask = async (id: number) => {
     try {
       await taskApiRequest.deleteTask(projectId, id);
@@ -135,7 +163,6 @@ const refreshTasks = async () => {
     }
   };
 
-  // 🔹 Change Status
   const handleStatusChange = async (id: number, status: TaskStatus) => {
     try {
       await taskApiRequest.changeTaskStatus(projectId, id, { status });
@@ -166,27 +193,39 @@ const refreshTasks = async () => {
           <div className="space-y-3">
             <input
               type="text"
-              placeholder="Task title"
-              value={newTask.title}
-              onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
+              placeholder="Task name"
+              value={newTask.name}
+              onChange={(e) => setNewTask({ ...newTask, name: e.target.value })}
               className="w-full p-2 border border-gray-300 rounded"
             />
-            <input
-              type="text"
-              placeholder="Assigned to (userId)"
-              value={newTask.assignedTo}
-              onChange={(e) => setNewTask({ ...newTask, assignedTo: e.target.value })}
+            <textarea
+              placeholder="Description"
+              value={newTask.description}
+              onChange={(e) => setNewTask({ ...newTask, description: e.target.value })}
               className="w-full p-2 border border-gray-300 rounded"
             />
             <input
               type="date"
-              value={newTask.dueDate}
-              onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
+              value={newTask.start.toISOString().split('T')[0]}
+              onChange={(e) => setNewTask({ ...newTask, start: new Date(e.target.value) })}
+              className="w-full p-2 border border-gray-300 rounded"
+            />
+            <input
+              type="date"
+              value={newTask.end.toISOString().split('T')[0]}
+              onChange={(e) => setNewTask({ ...newTask, end: new Date(e.target.value) })}
+              className="w-full p-2 border border-gray-300 rounded"
+            />
+            <input
+              type="text"
+              placeholder="Assigned to (email)"
+              value={assignedTo}
+              onChange={(e) => setAssignedTo(e.target.value)}
               className="w-full p-2 border border-gray-300 rounded"
             />
             <select
-              value={newTask.status}
-              onChange={(e) => setNewTask({ ...newTask, status: e.target.value as TaskStatus })}
+              value={status}
+              onChange={(e) => setStatus(e.target.value as TaskStatus)}
               className="w-full p-2 border border-gray-300 rounded"
             >
               {statusOptions.map((option) => (
@@ -222,20 +261,13 @@ const refreshTasks = async () => {
               <div className="space-y-3">
                 <input
                   type="text"
-                  value={editedTask.title || ''}
-                  onChange={(e) => setEditedTask({ ...editedTask, title: e.target.value })}
+                  value={editedTask.name || ''}
+                  onChange={(e) => setEditedTask({ ...editedTask, name: e.target.value })}
                   className="w-full p-2 border border-gray-300 rounded font-semibold"
                 />
-                <input
-                  type="text"
-                  value={editedTask.assignedTo || ''}
-                  onChange={(e) => setEditedTask({ ...editedTask, assignedTo: e.target.value })}
-                  className="w-full p-2 border border-gray-300 rounded"
-                />
-                <input
-                  type="date"
-                  value={editedTask.dueDate || ''}
-                  onChange={(e) => setEditedTask({ ...editedTask, dueDate: e.target.value })}
+                <textarea
+                  value={editedTask.description || ''}
+                  onChange={(e) => setEditedTask({ ...editedTask, description: e.target.value })}
                   className="w-full p-2 border border-gray-300 rounded"
                 />
                 <div className="flex justify-end gap-2">
@@ -256,37 +288,34 @@ const refreshTasks = async () => {
             ) : (
               <div>
                 <div className="flex justify-between items-start">
-                  <h3 className="text-lg font-semibold text-gray-700">{task.title}</h3>
-                  <div className="relative">
-                    <button
-                      className="text-gray-500 hover:text-gray-700"
-                      onClick={() => setOpenMenuId(openMenuId === task.id ? null : task.id)}
-                    >
-                      <EllipsisVerticalIcon className="h-5 w-5" />
-                    </button>
-                    {openMenuId === task.id && (
-                      <div className="absolute right-0 mt-1 w-48 bg-white rounded-md shadow-lg py-1 z-10 border border-gray-200">
-                        <button
-                          onClick={() => handleEditTask(task.id)}
-                          className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 w-full text-left"
-                        >
-                          <PencilIcon className="h-4 w-4 mr-2" />
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDeleteTask(task.id)}
-                          className="flex items-center px-4 py-2 text-sm text-red-600 hover:bg-gray-100 w-full text-left"
-                        >
-                          <TrashIcon className="h-4 w-4 mr-2" />
-                          Delete
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <p className="text-gray-600 mt-1">Assigned to: {task.assignedTo || 'N/A'}</p>
+  <h3 className="text-lg font-semibold text-gray-700">{task.name || 'Untitled Task'}</h3>
+  <div className="flex gap-2">
+    {/* Nút xóa task */}
+    <button
+      onClick={() => handleDeleteTask(task.id)}
+      className="text-red-500 hover:text-red-700"
+      title="Delete Task"
+    >
+      <TrashIcon className="h-5 w-5" />
+    </button>
+
+    {/* Nút menu khác */}
+    <button
+      className="text-gray-500 hover:text-gray-700"
+      onClick={() => setOpenMenuId(openMenuId === task.id ? null : task.id)}
+    >
+      <EllipsisVerticalIcon className="h-5 w-5" />
+    </button>
+  </div>
+</div>
+
+                <p className="text-gray-600 mt-1">{task.description}</p>
+                
                 <p className="text-gray-600 mt-1">
-                  <strong>Due:</strong> {task.dueDate}
+                  <strong>Start:</strong> {formatDate(task.start)}
+                </p>
+                <p className="text-gray-600 mt-1">
+                  <strong>End:</strong> {formatDate(task.end)}
                 </p>
                 <div className="mt-3 flex items-center justify-between">
                   <select

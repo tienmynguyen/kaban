@@ -89,4 +89,18 @@ export class TaskService {
     const t = await prisma.task.findUnique({ where: { id: taskId }, select: { projectId: true } })
     return t ? t.projectId : null
   }
+  async getAllTasks(): Promise<Task[]> {
+  return prisma.task.findMany({
+    include: {
+      project: true,
+      userTasks: {
+        include: { user: { select: { id: true, name: true, email: true, image: true } } }
+      },
+      comments: {
+        orderBy: { createdAt: 'asc' }
+      }
+    },
+    orderBy: { updatedAt: 'desc' }
+  })
+}
 }

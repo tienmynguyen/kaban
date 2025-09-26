@@ -30,6 +30,7 @@ interface Task {
   start: Date;
   end: Date;
   status: 'TODO' | 'IN_PROGRESS' | 'COMPLETED';
+  userTasks?: { user: { name: string } }[];
 }
 
 interface Project {
@@ -50,7 +51,6 @@ const ProjectPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [showEdit, setShowEdit] = useState(false);
 
-  // Fetch project
   const fetchProject = async () => {
     if (!id) return;
 
@@ -83,7 +83,6 @@ const ProjectPage: React.FC = () => {
     fetchProject();
   }, [id]);
 
-  // ✅ Hàm tạo task
   const handleCreateTask = async (taskData: { name: string; description: string; end: Date }) => {
     if (!project) return;
     try {
@@ -108,14 +107,17 @@ const ProjectPage: React.FC = () => {
   if (loading) return <div className="p-8">Đang tải dữ liệu...</div>;
   if (!project) return <div className="p-8">Project không tồn tại</div>;
 
-  // Prepare data cho các component
-  const tasks = project.tasks.map((t) => ({
-    id: t.id.toString(),
-    title: t.name,
-    assignedTo: '',
-    dueDate: t.end.toLocaleDateString(),
-    status: t.status.toLowerCase() as 'todo' | 'in-progress' | 'completed',
-  }));
+  // Map dữ liệu tasks cho UI
+ const tasksForUI = project.tasks.map((t) => ({
+  id: t.id.toString(),
+  name: t.name || t.title || 'Untitled Task', // fallback nếu t.name null
+  description: t.description || '',
+  assignedTo: t.userTasks?.[0]?.user?.name || 'N/A',
+  start: t.start,
+  end: t.end,
+  status: t.status.toLowerCase() as 'todo' | 'in-progress' | 'completed',
+}));
+
 
   const teamMembers = project.userProjects.map((up) => ({
     initials: up.user.name
@@ -126,7 +128,7 @@ const ProjectPage: React.FC = () => {
     name: up.user.name,
     email: up.user.email,
     role: up.role,
-    tasks: `${tasks.filter((task) => task.assignedTo === up.user.name).length}/${tasks.length}`,
+    tasks: `${tasksForUI.filter((task) => task.assignedTo === up.user.name).length}/${tasksForUI.length}`,
     progress: 0,
     image: up.user.image,
   }));
@@ -135,7 +137,7 @@ const ProjectPage: React.FC = () => {
     {
       name: 'Project Overall',
       progress: Math.round(
-        (tasks.filter((t) => t.status === 'completed').length / tasks.length) * 100
+        (tasksForUI.filter((t) => t.status === 'completed').length / tasksForUI.length) * 100
       ),
     },
   ];
@@ -226,19 +228,25 @@ const ProjectPage: React.FC = () => {
               <div className="bg-white rounded-xl shadow-sm p-6">
                 <h2 className="text-xl font-semibold text-gray-800 mb-4">Tasks</h2>
                 <Tasks
-  projectId={project.id}
-  tasks={tasks}
-  onTasksChange={(updatedTasks) => {
-    setProject({ ...project, tasks: updatedTasks.map(t => ({
+                  projectId={project.id}
+                  tasks={tasksForUI}
+                  onTasksChange={(updatedTasks) => {
+  setProject({
+    ...project,
+    tasks: updatedTasks.map((t) => ({
       id: Number(t.id),
-      name: t.title,
-      description: '',
-      start: new Date(),
-      end: new Date(t.dueDate),
-      status: t.status.toUpperCase() as 'TODO' | 'IN_PROGRESS' | 'COMPLETED'
-    })) });
-  }}
-/>
+      name: t.name,                // dùng đúng field name
+      description: t.description,  // dùng description
+      start: t.start,
+      end: t.end,
+      status: t.status.toUpperCase() as 'TODO' | 'IN_PROGRESS' | 'COMPLETED',
+      userTasks: t.assignedTo ? [{ user: { name: t.assignedTo } }] : [],
+      projectId: project.id,
+    })),
+  });
+}}
+
+                />
               </div>
 
               <div className="bg-white rounded-xl shadow-sm p-6">
@@ -267,7 +275,6 @@ const ProjectPage: React.FC = () => {
         <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50">
           <div className="bg-white p-6 rounded-lg w-96 space-y-4 overflow-y-auto max-h-[90vh]">
             <h2 className="text-lg font-semibold mb-2">Cập nhật dự án</h2>
-
             <div className="space-y-2">
               <label className="text-sm font-medium">Tên dự án</label>
               <input
@@ -276,7 +283,6 @@ const ProjectPage: React.FC = () => {
                 onChange={(e) => setProject({ ...project, name: e.target.value })}
               />
             </div>
-
             <div className="space-y-2">
               <label className="text-sm font-medium">Mô tả</label>
               <textarea
@@ -285,7 +291,6 @@ const ProjectPage: React.FC = () => {
                 onChange={(e) => setProject({ ...project, description: e.target.value })}
               />
             </div>
-
             <div className="space-y-2">
               <label className="text-sm font-medium">Màu sắc</label>
               <input
@@ -295,7 +300,6 @@ const ProjectPage: React.FC = () => {
                 onChange={(e) => setProject({ ...project, colorCode: e.target.value })}
               />
             </div>
-
             <div className="space-y-2">
               <label className="text-sm font-medium">Ngày bắt đầu</label>
               <input
@@ -305,7 +309,6 @@ const ProjectPage: React.FC = () => {
                 onChange={(e) => setProject({ ...project, start: new Date(e.target.value) })}
               />
             </div>
-
             <div className="space-y-2">
               <label className="text-sm font-medium">Ngày kết thúc</label>
               <input
@@ -315,7 +318,6 @@ const ProjectPage: React.FC = () => {
                 onChange={(e) => setProject({ ...project, end: new Date(e.target.value) })}
               />
             </div>
-
             <div className="flex justify-end space-x-2 pt-2">
               <button
                 onClick={() => setShowEdit(false)}

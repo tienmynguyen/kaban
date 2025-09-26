@@ -33,7 +33,7 @@ Tổng hợp API
 
 ### Chức năng xác thực người dùng
 
-@accessToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXlsb2FkIjp7InVzZXJJZCI6NywidG9rZW5UeXBlIjoiQUNDRVNTX1RPS0VOIn0sImlhdCI6MTc1NTE5OTc0NiwiZXhwIjoxNzU1MjAxNTQ2fQ.6HDMaoqZteRTEnj9OVqtTQ55RairMNokmFcZTSech4U
+@accessToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXlsb2FkIjp7InVzZXJJZCI6MywidG9rZW5UeXBlIjoiQUNDRVNTX1RPS0VOIn0sImlhdCI6MTc1ODkwMjkwNiwiZXhwIjoxNzU4OTA0NzA2fQ.hZtLk3QDUMLGHYsrkunwZWbiJ3HgmNUGDnv3Uplh9aA
 @refreshToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXlsb2FkIjp7InVzZXJJZCI6NywidG9rZW5UeXBlIjoiUkVGUkVTSF9UT0tFTiJ9LCJpYXQiOjE3NTUxOTk3NDYsImV4cCI6MTc1NTgwNDU0Nn0.3b16VMPJxaXPNiFjmjuaJDdIC94FbTeM4iDJlwcsTxc
 
 # Đăng ký
@@ -202,9 +202,13 @@ Authorization: Bearer {{accessToken}}
 
 ###
 # Lấy danh sách task của project
-GET http://localhost:8080/api/v1/projects/4/task
+GET http://localhost:8080/api/v1/projects/2/all
 Authorization: Bearer {{accessToken}}
 
+
+# Lấy danh sách task của project
+GET http://localhost:8080/api/v1/projects/2/all
+Authorization: Bearer {{accessToken}}
 ###
 # Lấy chi tiết task
 GET http://localhost:8080/api/v1/projects/4/task/3

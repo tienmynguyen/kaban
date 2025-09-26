@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Head from 'next/head';
 import Sidebar from '@/components/Sidebar';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -13,73 +13,76 @@ import TaskModal from '@/components/tasks/taskmodel';
 import BoardView from '@/components/tasks/boardview';
 
 import { DropResult } from '@hello-pangea/dnd';
-import { Task, Priority, Status } from '@/types/task';
+import { Task, Status } from '@/types/task';
 
 const Home: React.FC = () => {
-  const initialTasks: Task[] = [
-    {
-      id: '1',
-      title: 'Implement user authentication',
-      description: 'Create login and registration pages with JWT authentication',
-      priority: 'high',
-      status: 'todo',
-      assignee: {
-        id: 'sarah',
-        name: 'Sarah Johnson',
-        avatar: 'https://randomuser.me/api/portraits/women/44.jpg',
-      },
-      dueDate: '2023-06-15',
-      project: 'Website Redesign',
-    },
-    {
-      id: '2',
-      title: 'Design mobile app wireframes',
-      description: 'Create wireframes for all main screens of the mobile application',
-      priority: 'medium',
-      status: 'in-progress',
-      assignee: { id: 'mike', name: 'Mike Chen' },
-      dueDate: '2023-06-20',
-      project: 'Mobile App',
-    },
-    {
-      id: '3',
-      title: 'Update documentation',
-      description: 'Update API documentation with the latest endpoints',
-      priority: 'low',
-      status: 'done',
-      assignee: { id: 'alex', name: 'Alex Rodriguez' },
-      dueDate: '2023-06-10',
-      project: 'API Development',
-    },
-    {
-      id: '4',
-      title: 'Conduct user testing',
-      description: 'Organize and conduct user testing sessions for the new feature',
-      priority: 'medium',
-      status: 'todo',
-      assignee: { id: 'emma', name: 'Emma Watson' },
-      dueDate: '2023-06-25',
-      project: 'UX Research',
-    },
-  ];
-
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
-  const [filteredTasks, setFilteredTasks] = useState<Task[]>(initialTasks);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [filteredTasks, setFilteredTasks] = useState<Task[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentTask, setCurrentTask] = useState<Task | null>(null);
   const [viewMode, setViewMode] = useState<'list' | 'board'>('list');
-
   const [filters, setFilters] = useState({
     status: 'all',
     assignee: 'all',
     priority: 'all',
   });
 
+  // --- Lấy data từ API ---
+  useEffect(() => {
+  const fetchTasks = async () => {
+    try {
+      const token = localStorage.getItem('accessToken'); // Lấy token từ localStorage
+      if (!token) {
+        console.error('Access token not found');
+        return;
+      }
+
+      const res = await fetch('http://localhost:8080/api/v1/projects/2/task/all', {
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`, // Gửi token
+        },
+      });
+
+      if (!res.ok) {
+        console.error('Failed to fetch tasks, status:', res.status);
+        return;
+      }
+
+      const json = await res.json();
+      if (json.success && json.data?.tasks) {
+       const apiTasks: Task[] = json.data.tasks.map((t: any) => ({
+  id: t.id.toString(),
+  title: t.name,
+  description: t.description,
+  // Convert status: "IN_PROGRESS" -> "in-progress"
+  status: t.status.toLowerCase().replace('_', '-') as Status,
+  priority: 'medium', // default nếu backend chưa có priority
+  assignee: t.userTasks?.[0]
+    ? { id: t.userTasks[0].id, name: t.userTasks[0].name, avatar: t.userTasks[0].avatar }
+    : { id: 'unassigned', name: 'Unassigned' },
+  dueDate: t.end,
+  project: t.project?.name || '',
+}));
+
+
+        setTasks(apiTasks);
+        setFilteredTasks(apiTasks);
+      }
+    } catch (error) {
+      console.error('Failed to fetch tasks:', error);
+    }
+  };
+
+  fetchTasks();
+}, []);
+
+
+
   const applyFilters = () => {
     let result = [...tasks];
     if (filters.status !== 'all') result = result.filter((t) => t.status === filters.status);
-    if (filters.assignee !== 'all')
-      result = result.filter((t) => t.assignee.id === filters.assignee);
+    if (filters.assignee !== 'all') result = result.filter((t) => t.assignee.id === filters.assignee);
     if (filters.priority !== 'all') result = result.filter((t) => t.priority === filters.priority);
     setFilteredTasks(result);
   };
@@ -124,54 +127,29 @@ const Home: React.FC = () => {
     const updatedTasks = tasks.map((task) => {
       if (task.id === taskId) {
         if (completed) {
-          return {
-            ...task,
-            statusBeforeDone: task.status,
-            status: 'done',
-          };
+          return { ...task, statusBeforeDone: task.status, status: 'done' };
         } else {
-          return {
-            ...task,
-            status: task.statusBeforeDone || 'todo',
-            statusBeforeDone: undefined,
-          };
+          return { ...task, status: task.statusBeforeDone || 'todo', statusBeforeDone: undefined };
         }
       }
       return task;
     });
-
-    setTasks(updatedTasks as Task[]);
-    setFilteredTasks(updatedTasks as Task[]);
+    setTasks(updatedTasks);
+    setFilteredTasks(updatedTasks);
   };
 
   const handleSaveTask = (taskData: Omit<Task, 'id'>) => {
-    const completeAssignee: Task['assignee'] = {
-      ...taskData.assignee,
-      avatar: taskData.assignee.avatar,
-    };
+    const completeAssignee: Task['assignee'] = { ...taskData.assignee, avatar: taskData.assignee.avatar };
 
     if (currentTask) {
       const updatedTasks: Task[] = tasks.map((task) =>
-        task.id === currentTask.id
-          ? {
-              ...task,
-              ...taskData,
-              assignee: completeAssignee,
-            }
-          : task
+        task.id === currentTask.id ? { ...task, ...taskData, assignee: completeAssignee } : task
       );
-
       setTasks(updatedTasks);
       setFilteredTasks(updatedTasks);
     } else {
-      const newTask: Task = {
-        ...taskData,
-        id: Date.now().toString(),
-        assignee: completeAssignee,
-      };
-
+      const newTask: Task = { ...taskData, id: Date.now().toString(), assignee: completeAssignee };
       const updatedTasks: Task[] = [...tasks, newTask];
-
       setTasks(updatedTasks);
       setFilteredTasks(updatedTasks);
     }
@@ -195,7 +173,7 @@ const Home: React.FC = () => {
   const doneCount = tasks.filter((t) => t.status === 'done').length;
 
   return (
-    <div className=" min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50">
       <Head>
         <title>Task Management Dashboard</title>
         <meta name="description" content="Task management dashboard built with Next.js" />
@@ -206,7 +184,7 @@ const Home: React.FC = () => {
 
       {/* Header */}
       <header className="bg-white shadow-sm">
-        <div className=" mx-auto px-4 py-4 flex justify-between items-center">
+        <div className="mx-auto px-4 py-4 flex justify-between items-center">
           <h1 className="text-2xl font-bold text-indigo-600">Task Manager</h1>
           <div className="flex items-center space-x-4">
             <div className="relative">
@@ -223,7 +201,7 @@ const Home: React.FC = () => {
       </header>
 
       {/* Main Content */}
-      <main className=" mx-auto px-4 py-6">
+      <main className="mx-auto px-4 py-6">
         <TaskFilters
           onStatusChange={handleStatusChange}
           onAssigneeChange={handleAssigneeChange}
@@ -260,17 +238,11 @@ const Home: React.FC = () => {
             {/* Group tasks by status */}
             {['todo', 'in-progress', 'done'].map((status) => {
               const statusTasks = filteredTasks.filter((task) => task.status === status);
-              const titleMap: Record<string, string> = {
-                todo: 'To Do',
-                'in-progress': 'In Progress',
-                done: 'Done',
-              };
+              const titleMap: Record<string, string> = { todo: 'To Do', 'in-progress': 'In Progress', done: 'Done' };
 
               return (
                 <div key={status} className="border-t border-gray-200">
-                  <div className="px-4 py-2 bg-gray-100 text-gray-700 font-semibold">
-                    {titleMap[status]}
-                  </div>
+                  <div className="px-4 py-2 bg-gray-100 text-gray-700 font-semibold">{titleMap[status]}</div>
                   {statusTasks.length > 0 ? (
                     statusTasks.map((task) => (
                       <TaskCard

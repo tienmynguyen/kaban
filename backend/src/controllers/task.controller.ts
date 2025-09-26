@@ -219,3 +219,21 @@ export const unassignTaskController = async (req: Request, res: Response, next: 
     next(err)
   }
 }
+
+
+/** Lấy tất cả task */
+export const getAllTasksController = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const tasks = await taskService.getAllTasks(); // gọi method mới trong TaskService
+
+    return sendSuccess({
+      res,
+      status: 200,
+      message: 'Lấy toàn bộ task thành công',
+      data: { tasks },
+    });
+  } catch (err) {
+    console.error('[getAllTasksController] error:', err);
+    next(err);
+  }
+};

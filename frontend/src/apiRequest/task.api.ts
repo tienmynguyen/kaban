@@ -7,7 +7,7 @@ import {
 } from "@/types/request/task.type";
 import { ApiResponse } from "@/types/request/response.type";
 
-const prefix = "/projects/:projectId/tasks";
+const prefix = "/projects/:projectId/task";
 
 const taskApiRequest = {
   /** Tạo task mới trong project */
@@ -17,10 +17,16 @@ const taskApiRequest = {
       data
     ),
 
-  /** Lấy danh sách task của project */
+  /** Lấy danh sách task của project (theo page hoặc limit nếu cần) */
   getTasks: async (projectId: number) => 
     api.get<ApiResponse<any>>(
       `${prefix.replace(':projectId', projectId.toString())}`
+    ),
+
+  /** Lấy toàn bộ task của project */
+  getAllTasks: async (projectId: number) =>
+    api.get<ApiResponse<any>>(
+      `${prefix.replace(':projectId', projectId.toString())}/all`
     ),
 
   /** Lấy chi tiết task theo id */
